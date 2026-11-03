@@ -14,6 +14,7 @@ public class InternalMetricsSecurityConfiguration {
   @Bean
   @Order(1)
   SecurityFilterChain internalMetricsFilterChain(HttpSecurity http) throws Exception {
+    // This chain exposes only read-only health and Prometheus endpoints on the internal port.
     return http.securityMatcher(EndpointRequest.to("health", "prometheus"))
         .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
         .csrf(csrf -> csrf.disable())

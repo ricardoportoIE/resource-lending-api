@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ricardoporto.lending.support.PostgresIntegrationTest;
 import com.ricardoporto.lending.user.UsuarioRepository;
+import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,6 +78,26 @@ class SecurityConfigTest extends PostgresIntegrationTest {
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
 
     mvc.perform(get("/api/v1/resources").header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+  }
+
+  @Test
+  void credentialsAreNeverIssuedOrAcceptedAsCookies() throws Exception {
+    var response =
+        mvc.perform(
+                post("/api/v1/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(credentials("admin@email.com", "123")))
+            .andExpect(status().isOk())
+            .andExpect(
+                org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                    .doesNotExist(HttpHeaders.SET_COOKIE))
+            .andReturn()
+            .getResponse();
+    var token = objectMapper.readTree(response.getContentAsString()).get("accessToken").asText();
+
+    mvc.perform(get("/api/v1/resources").cookie(new Cookie("accessToken", token)))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
   }

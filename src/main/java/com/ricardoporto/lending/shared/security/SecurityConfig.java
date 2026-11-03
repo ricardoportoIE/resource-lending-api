@@ -102,6 +102,8 @@ public class SecurityConfig {
   public SecurityFilterChain filterChain(
       HttpSecurity http, IdempotencyFilter idempotencyFilter, RateLimitFilter rateLimitFilter)
       throws Exception {
+    // Authentication is stateless and accepts credentials only through an explicit Bearer header;
+    // the API never authenticates requests from cookies that a browser could attach implicitly.
     http.csrf(csrf -> csrf.disable())
         .cors(cors -> {})
         .sessionManagement(

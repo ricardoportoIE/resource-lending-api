@@ -21,7 +21,7 @@ This repository is also a modernization case study. An academic library CRUD app
 - `STUDENT`, `STAFF` and `ADMIN` authorization at both HTTP and service boundaries.
 - Policy-driven due dates and active-loan limits by role and resource type.
 - Transactional, immutable audit events for domain transitions.
-- Transactional Outbox notifications with idempotent delivery, retries and exponential backoff.
+- Transactional Outbox notifications with at-least-once delivery, stable recipient idempotency keys, retries and exponential backoff.
 - Persistent `Idempotency-Key` replay for duplicate-sensitive loan and reservation commands.
 - Staff operational dashboard, demand/utilization analytics and RFC 4180-compatible CSV exports.
 - OpenTelemetry traces across HTTP, repositories and scheduled jobs, with four domain metrics.
@@ -240,9 +240,10 @@ Runtime secrets are environment-only. `.env` is ignored by Git; the versioned `.
 | `RESERVATION_READY_WINDOW` | No | `P2D` |
 | `RESERVATION_EXPIRY_SCAN_MS` | No | `60000` |
 | `OUTBOX_POLL_MS` | No | Delivery worker interval; `5000` |
-| `OUTBOX_BATCH_SIZE` | No | Events locked per worker run; `25` |
+| `OUTBOX_BATCH_SIZE` | No | Maximum events claimed per worker run; `25` |
 | `OUTBOX_MAX_ATTEMPTS` | No | Attempts before an event becomes `FAILED`; `5` |
 | `OUTBOX_RETRY_BASE` | No | ISO-8601 exponential backoff base; `PT30S` |
+| `OUTBOX_DELIVERY_LEASE` | No | ISO-8601 lease for recovering interrupted deliveries; `PT30S` |
 | `NOTIFICATION_WEBHOOK_URL` | No | Blank uses the fake log adapter; otherwise receives JSON via POST |
 | `NOTIFICATION_DUE_SOON_WINDOW` | No | Lead time for due-soon events; `PT24H` |
 | `IDEMPOTENCY_RETENTION` | No | Retain replayable command responses; `P1D` |
@@ -259,7 +260,7 @@ Runtime secrets are environment-only. `.env` is ignored by Git; the versioned `.
 
 ## Database evolution and modernization
 
-Flyway is the only schema authority and Hibernate runs with `ddl-auto=validate`. Nine versioned migrations introduce authentication, inventory, loan policies, audit events, reservations, concurrency constraints, the transactional Outbox, command idempotency and identity security controls.
+Flyway is the only schema authority and Hibernate runs with `ddl-auto=validate`. Ten versioned migrations introduce authentication, inventory, loan policies, audit events, reservations, concurrency constraints, the transactional Outbox with recoverable delivery leases, command idempotency and identity security controls.
 
 The original `Cliente`, `Exemplar` and `Emprestimo` API was retired after the replacement domain became complete. Migration V6 moves its tables into a dedicated `legacy` schema rather than dropping them, preserving historical data while keeping the active `public` schema and OpenAPI contract focused on resources, items, loans and reservations.
 
@@ -272,7 +273,7 @@ The original `Cliente`, `Exemplar` and `Emprestimo` API was retired after the re
 | Concurrency | FIFO reservations, expiry, row locks and database uniqueness backstops |
 | Operations and delivery | OpenAPI, structured logs, metrics, Docker Compose, coverage gates and CI |
 | Portfolio finish | Legacy API retirement, faithful diagrams and verified examples |
-| Async integration | Transactional Outbox, due-soon jobs, idempotent notification delivery and failed-event operations |
+| Async integration | Transactional Outbox, due-soon jobs, at-least-once delivery with recipient deduplication and failed-event operations |
 | Reliable commands | Atomic idempotency claims, request fingerprinting and exact response replay |
 | Operational intelligence | Staff dashboards, current utilization, demand ranking, queue wait time and CSV export |
 | Distributed observability | OTLP traces, domain metrics and a provisioned Prometheus/Grafana/Jaeger stack |
